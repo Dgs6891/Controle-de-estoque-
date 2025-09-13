@@ -1,0 +1,605 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <title>Controle de Estoque - Oficina Automotiva</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link rel="preconnect" href="https://fonts.gstatic.com">
+  <style>
+    :root{
+      --bg:#0f1724; --card:#0b1220; --muted:#94a3b8; --accent:#06b6d4; --success:#22c55e; --danger:#ef4444;
+      --glass: rgba(255,255,255,0.03);
+      --radius:12px;
+      --text: #e6eef6;
+      --white:#ffffff;
+    }
+    *{box-sizing:border-box}
+    body{
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      margin:0; background: linear-gradient(180deg,#071021 0%, #071827 60%); color:var(--text);
+      -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale; padding:16px;
+      font-size:18px;
+    }
+    .app{
+      max-width:1200px; margin:8px auto;
+    }
+    header{
+      display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;
+    }
+    header h1{font-size:22px;margin:0}
+    .top-actions{display:flex;gap:8px;flex-wrap:wrap}
+    button, .btn{
+      background:linear-gradient(180deg,#08a6b8,#06a0b2); border:none; color:#042028; padding:10px 12px; border-radius:10px;
+      font-weight:700; cursor:pointer;
+    }
+    .btn.ghost{background:transparent;color:var(--muted);border:1px solid rgba(255,255,255,0.04)}
+    .btn.warn{background:linear-gradient(180deg,#f8b400,#f6a400); color:#042028}
+    .card{
+      background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      padding:14px;border-radius:var(--radius);box-shadow:0 8px 24px rgba(2,6,23,0.6); margin-bottom:12px;
+    }
+
+    /* form floating labels */
+    .form-grid{display:grid;gap:10px;grid-template-columns:repeat(2,1fr)}
+    .form-row{display:flex;gap:10px}
+    .form-group{position:relative}
+    .form-group input, .form-group textarea, .form-group select{
+      width:100%; padding:14px 12px; border-radius:10px; border:1px solid rgba(255,255,255,0.06);
+      background:transparent; color:var(--text); font-size:16px;
+    }
+    .form-group label{
+      position:absolute; left:12px; top:12px; font-size:14px; color:var(--muted); pointer-events:none;
+      transition:all .18s ease;
+      background:transparent; padding:0 6px;
+    }
+    .form-group.has-value label,
+    .form-group input:focus + label,
+    .form-group textarea:focus + label,
+    .form-group select:focus + label {
+      top:-10px; left:8px; font-size:12px; color:var(--accent); background:linear-gradient(180deg,#071428,#071428);
+    }
+    .form-group input:focus, .form-group textarea:focus, .form-group select:focus{
+      box-shadow:0 6px 14px rgba(6,166,178,0.12); border-color: rgba(6,166,178,0.9);
+    }
+
+    /* search style */
+    .search { display:flex; gap:8px; align-items:center; }
+    .search .input{
+      flex:1; display:flex; align-items:center; gap:8px;
+      background:rgba(255,255,255,0.02); padding:8px; border-radius:10px;
+    }
+    .search input{
+      width:100%; padding:10px;border-radius:8px;border:0;background:transparent;color:var(--text);
+      font-size:16px;
+    }
+    .filters{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+
+    /* tables */
+    .table-wrap{overflow:auto;border-radius:8px}
+    table{width:100%;border-collapse:collapse;min-width:1100px}
+    thead th{background:linear-gradient(180deg,#052c33,#063a3f); color:var(--text); text-align:left; padding:10px; font-size:14px}
+    tbody td{padding:10px;border-top:1px solid rgba(255,255,255,0.03); vertical-align:middle; font-size:15px}
+    tbody tr:hover{background:rgba(255,255,255,0.01)}
+    .thumb{width:56px;height:40px;border-radius:6px;overflow:hidden;background:rgba(255,255,255,0.02);display:flex;align-items:center;justify-content:center}
+    .badge{padding:6px 8px;border-radius:999px;font-weight:700;font-size:13px}
+    .low{background:var(--danger);color:white}
+    .ok{background:var(--success);color:#042028}
+
+    /* modal */
+    .modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,0.6);z-index:60}
+    .modal.open{display:flex}
+    .modal .modal-card{width:100%;max-width:720px;background:#071428;padding:18px;border-radius:12px}
+
+    /* stats */
+    .stats{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+    .stat{background:linear-gradient(180deg,rgba(255,255,255,0.02),transparent);padding:10px;border-radius:8px;min-width:160px}
+
+    /* mobile */
+    @media(max-width:900px){
+      .form-grid{grid-template-columns:1fr}
+      table{min-width:900px}
+    }
+    @media(max-width:640px){
+      body{font-size:16px}
+      header h1{font-size:18px}
+      table{min-width:720px}
+    }
+
+    /* responsive card view for very small screens */
+    @media (max-width:520px){
+      .table-wrap{overflow:hidden}
+      table{min-width:unset}
+      thead{display:none}
+      tbody td{display:block;padding:10px;border-bottom:1px solid rgba(255,255,255,0.03)}
+      tbody td:before{content:attr(data-label);display:block;color:var(--muted);font-size:12px;margin-bottom:6px}
+      tbody tr{margin-bottom:10px;background:rgba(255,255,255,0.01);border-radius:8px;padding:8px}
+    }
+
+    /* toast */
+    .toast{position:fixed;right:16px;bottom:16px;background:#0b1220;padding:10px 14px;border-radius:8px;color:var(--text);box-shadow:0 8px 24px rgba(0,0,0,0.6);display:none;z-index:999}
+    .toast.show{display:block;animation:toastIn .28s ease}
+    @keyframes toastIn{from{transform:translateY(8px);opacity:0}to{transform:none;opacity:1}}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>Controle de Estoque — Oficina Automotiva</h1>
+      <div class="top-actions">
+        <button id="btnImportSample" class="btn ghost">Importar Exemplo</button>
+        <button id="btnExportJSON" class="btn">Exportar JSON</button>
+        <button id="btnExportCSV" class="btn">Exportar CSV</button>
+        <button id="btnExportPDF" class="btn warn">Exportar PDF</button>
+        <button id="btnClear" class="btn ghost">Limpar Tudo</button>
+      </div>
+    </header>
+
+    <section class="card" aria-labelledby="form-title">
+      <h2 id="form-title">Adicionar / Editar Produto</h2>
+      <form id="productForm" autocomplete="off">
+        <input type="hidden" id="productId">
+        <div class="form-grid">
+          <div class="form-group"><input id="ref" type="text"><label for="ref">Código / Referência</label></div>
+          <div class="form-group"><input id="name" type="text"><label for="name">Nome da Peça</label></div>
+          <div class="form-group"><input id="category" type="text"><label for="category">Categoria</label></div>
+          <div class="form-group"><input id="spec" type="text"><label for="spec">Especificações</label></div>
+          <div class="form-group"><input id="supplier" type="text"><label for="supplier">Fornecedor</label></div>
+          <div class="form-group"><input id="location" type="text"><label for="location">Localização</label></div>
+          <div class="form-group"><input id="cost" type="number" step="0.01"><label for="cost">Preço de Custo (R$)</label></div>
+          <div class="form-group"><input id="price" type="number" step="0.01"><label for="price">Preço de Venda (R$)</label></div>
+          <div class="form-group"><input id="qty" type="number"><label for="qty">Quantidade</label></div>
+          <div class="form-group"><input id="min" type="number"><label for="min">Estoque Mínimo</label></div>
+          <div class="form-group" style="grid-column:1 / -1"><input id="img" type="text"><label for="img">URL da imagem (opcional)</label></div>
+        </div>
+
+        <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+          <button type="submit" class="btn">Salvar Produto</button>
+          <button type="button" id="btnReset" class="btn ghost">Limpar Formulário</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+        <div style="flex:1;min-width:220px">
+          <div class="search">
+            <div class="input">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" style="opacity:.7"><path d="M21 21l-4.35-4.35" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="11" cy="11" r="6" stroke="currentColor" stroke-width="1.6"/></svg>
+              <input id="search" placeholder="Buscar por referência, nome, categoria, fornecedor, local..." />
+            </div>
+          </div>
+          <div class="filters" style="margin-top:8px">
+            <select id="filterCategory" style="padding:10px;border-radius:8px;background:transparent;border:1px solid rgba(255,255,255,0.04)">
+              <option value="">Filtrar por categoria (todas)</option>
+            </select>
+            <select id="filterSupplier" style="padding:10px;border-radius:8px;background:transparent;border:1px solid rgba(255,255,255,0.04)">
+              <option value="">Filtrar por fornecedor (todos)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="stats" style="gap:10px">
+          <div class="stat">
+            <div style="font-size:12px;color:var(--muted)">Produtos</div>
+            <div id="statTotal" style="font-weight:700;font-size:18px">0</div>
+          </div>
+          <div class="stat">
+            <div style="font-size:12px;color:var(--muted)">Valor do Estoque (custo)</div>
+            <div id="statValue" style="font-weight:700;font-size:18px">R$ 0,00</div>
+          </div>
+          <div class="stat">
+            <div style="font-size:12px;color:var(--muted)">Abaixo do mínimo</div>
+            <div id="statLow" style="font-weight:700;font-size:18px">0</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="table-wrap" style="margin-top:12px">
+        <table id="productTable" role="table">
+          <thead>
+            <tr>
+              <th>Produto</th>
+              <th>Qtd</th>
+              <th>Min</th>
+              <th>Custo</th>
+              <th>Venda</th>
+              <th>Fornecedor</th>
+              <th>Local</th>
+              <th>Categoria</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Movimentações (entradas / saídas)</h2>
+      <div class="table-wrap">
+        <table id="movTable">
+          <thead><tr><th>Data</th><th>Produto</th><th>Tipo</th><th>Qtd</th><th>Usuário</th><th>Documento</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+  </div>
+
+  <div id="modalMov" class="modal" aria-hidden="true">
+    <div class="modal-card">
+      <h3 id="modalTitle">Registrar movimentação</h3>
+      <div style="display:grid;gap:8px">
+        <select id="mProduct"></select>
+        <select id="mType"><option value="entrada">Entrada</option><option value="saida">Saída</option></select>
+        <input id="mQty" type="number" placeholder="Quantidade">
+        <input id="mUser" type="text" placeholder="Usuário / Operador">
+        <input id="mDoc" type="text" placeholder="Documento / Nota (opcional)">
+        <div style="display:flex;gap:8px;justify-content:flex-end">
+          <button id="mSave" class="btn">Registrar</button>
+          <button id="mCancel" class="btn ghost">Cancelar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <!-- libs -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <script>
+    // Keys
+    const KEY_PRODUCTS = 'oficina_produtos_v3';
+    const KEY_MOVS = 'oficina_movs_v3';
+
+    // State
+    let products = [];
+    let movs = [];
+    let editingId = null;
+
+    // Elements
+    const productForm = document.getElementById('productForm');
+    const tbody = document.querySelector('#productTable tbody');
+    const searchInput = document.getElementById('search');
+    const filterCategory = document.getElementById('filterCategory');
+    const filterSupplier = document.getElementById('filterSupplier');
+    const statTotal = document.getElementById('statTotal');
+    const statValue = document.getElementById('statValue');
+    const statLow = document.getElementById('statLow');
+    const toast = document.getElementById('toast');
+    const movTableBody = document.querySelector('#movTable tbody');
+
+    // modal elements
+    const modalMov = document.getElementById('modalMov');
+    const mProduct = document.getElementById('mProduct');
+    const mType = document.getElementById('mType');
+    const mQty = document.getElementById('mQty');
+    const mUser = document.getElementById('mUser');
+    const mDoc = document.getElementById('mDoc');
+    const mSave = document.getElementById('mSave');
+    const mCancel = document.getElementById('mCancel');
+
+    // form inputs list for floating label detection
+    const formGroups = Array.from(document.querySelectorAll('.form-group'));
+
+    // UTIL
+    function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7) }
+    function pfx(n){ return new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(Number(n||0)) }
+    function showToast(msg, time=2500){ toast.textContent = msg; toast.classList.add('show'); setTimeout(()=>toast.classList.remove('show'), time) }
+    function saveAll(){ localStorage.setItem(KEY_PRODUCTS, JSON.stringify(products)); localStorage.setItem(KEY_MOVS, JSON.stringify(movs)) }
+
+    // load
+    function loadAll(){
+      products = JSON.parse(localStorage.getItem(KEY_PRODUCTS) || '[]');
+      movs = JSON.parse(localStorage.getItem(KEY_MOVS) || '[]');
+      // ensure id field exists (backwards compat)
+      products = products.map(p => p.id ? p : {...p, id: uid()});
+      saveAll();
+    }
+
+    // render filters
+    function refreshFilters(){
+      const cats = Array.from(new Set(products.map(p=>p.category).filter(Boolean))).sort();
+      const sups = Array.from(new Set(products.map(p=>p.supplier).filter(Boolean))).sort();
+      filterCategory.innerHTML = '<option value="">Filtrar por categoria (todas)</option>';
+      filterSupplier.innerHTML = '<option value="">Filtrar por fornecedor (todos)</option>';
+      cats.forEach(c=>{ const o=document.createElement('option'); o.value=c; o.textContent=c; filterCategory.appendChild(o)})
+      sups.forEach(s=>{ const o=document.createElement('option'); o.value=s; o.textContent=s; filterSupplier.appendChild(o)})
+    }
+
+    // render products table (no sorting - keeps insertion order)
+    function renderProducts(){
+      const q = searchInput.value.trim().toLowerCase();
+      const cat = filterCategory.value;
+      const sup = filterSupplier.value;
+      tbody.innerHTML = '';
+      let lowCount = 0;
+      products.forEach(p=>{
+        // filters
+        if(cat && p.category !== cat) return;
+        if(sup && p.supplier !== sup) return;
+        // search: match any token in many fields
+        if(q){
+          const hay = [p.ref,p.name,p.category,p.supplier,p.location,p.spec].join(' ').toLowerCase();
+          const tokens = q.split(/\s+/).filter(Boolean);
+          const ok = tokens.every(t => hay.includes(t));
+          if(!ok) return;
+        }
+        const tr = document.createElement('tr');
+        const isLow = Number(p.qty||0) <= Number(p.min||0);
+        if(isLow) { tr.classList.add('low-stock'); lowCount++ }
+        const imgHtml = p.img ? `<div class="thumb"><img src="${p.img}" alt="" style="width:100%;height:100%;object-fit:cover"></div>` : `<div class="thumb">—</div>`;
+        tr.innerHTML = `
+          <td data-label="Produto">
+            <div style="display:flex;gap:10px;align-items:center">
+              ${imgHtml}
+              <div>
+                <div style="font-weight:700">${escapeHtml(p.name || '—')}</div>
+                <div style="font-size:13px;color:var(--muted)">${escapeHtml(p.ref||'')} • ${escapeHtml(p.spec||'')}</div>
+              </div>
+            </div>
+          </td>
+          <td data-label="Qtd">${p.qty||0}</td>
+          <td data-label="Min">${p.min||0}</td>
+          <td data-label="Custo">${p.cost? pfx(p.cost) : ''}</td>
+          <td data-label="Venda">${p.price? pfx(p.price) : ''}</td>
+          <td data-label="Fornecedor">${escapeHtml(p.supplier||'')}</td>
+          <td data-label="Local">${escapeHtml(p.location||'')}</td>
+          <td data-label="Categoria">${escapeHtml(p.category||'')}</td>
+          <td data-label="Ações">
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button class="btn edit" data-id="${p.id}">Editar</button>
+              <button class="btn ghost" data-action="entry" data-id="${p.id}">+Entrada</button>
+              <button class="btn ghost" data-action="exit" data-id="${p.id}">-Saída</button>
+              <button class="btn ghost" data-action="mov" data-id="${p.id}">Registrar</button>
+              <button class="btn ghost" data-action="del" data-id="${p.id}">Excluir</button>
+            </div>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+      statTotal.innerText = products.length;
+      const totalValue = products.reduce((s,p)=> s + ((Number(p.cost)||0) * (Number(p.qty)||0)), 0);
+      statValue.innerText = pfx(totalValue);
+      statLow.innerText = lowCount;
+      refreshFilters();
+      renderMovs();
+    }
+
+    function escapeHtml(s){ if(!s) return ''; return String(s).replace(/[&<>"']/g, (m)=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m])); }
+
+    // form handling
+    productForm.addEventListener('submit', e=>{
+      e.preventDefault();
+      const p = {
+        id: editingId || uid(),
+        ref: document.getElementById('ref').value.trim(),
+        name: document.getElementById('name').value.trim(),
+        category: document.getElementById('category').value.trim(),
+        spec: document.getElementById('spec').value.trim(),
+        supplier: document.getElementById('supplier').value.trim(),
+        location: document.getElementById('location').value.trim(),
+        cost: parseFloat(document.getElementById('cost').value||0),
+        price: parseFloat(document.getElementById('price').value||0),
+        qty: parseInt(document.getElementById('qty').value||0),
+        min: parseInt(document.getElementById('min').value||0),
+        img: document.getElementById('img').value.trim()
+      };
+      if(!p.name){ showToast('Preencha o nome do produto'); return; }
+      // insert or update
+      const idx = products.findIndex(x=>x.id === p.id);
+      if(idx >= 0){
+        products[idx] = p;
+        showToast('Produto atualizado');
+      } else {
+        products.push(p);
+        showToast('Produto adicionado');
+      }
+      editingId = null;
+      saveAll();
+      productForm.reset();
+      clearFormHasValue();
+      renderProducts();
+    });
+
+    // click handlers for table actions (delegation)
+    tbody.addEventListener('click', (ev)=>{
+      const btn = ev.target.closest('button');
+      if(!btn) return;
+      const id = btn.dataset.id;
+      const action = btn.dataset.action;
+      if(btn.classList.contains('edit')) return onEdit(id);
+      if(action === 'del') return onDelete(id);
+      if(action === 'entry') return quickAdjust(id, 'entrada');
+      if(action === 'exit') return quickAdjust(id, 'saida');
+      if(action === 'mov') return openMovModal(id);
+    });
+
+    // edit
+    function onEdit(id){
+      const p = products.find(x=>x.id===id);
+      if(!p) return;
+      editingId = p.id;
+      document.getElementById('productId').value = p.id;
+      document.getElementById('ref').value = p.ref || '';
+      document.getElementById('name').value = p.name || '';
+      document.getElementById('category').value = p.category || '';
+      document.getElementById('spec').value = p.spec || '';
+      document.getElementById('supplier').value = p.supplier || '';
+      document.getElementById('location').value = p.location || '';
+      document.getElementById('cost').value = p.cost || '';
+      document.getElementById('price').value = p.price || '';
+      document.getElementById('qty').value = p.qty || 0;
+      document.getElementById('min').value = p.min || 0;
+      document.getElementById('img').value = p.img || '';
+      updateFormHasValue();
+      window.scrollTo({top:0,behavior:'smooth'});
+    }
+
+    // delete
+    function onDelete(id){
+      if(!confirm('Excluir este produto?')) return;
+      products = products.filter(p=>p.id !== id);
+      saveAll();
+      renderProducts();
+      showToast('Produto excluído');
+    }
+
+    // quick entry/exit (prompts quantity =1 default)
+    function quickAdjust(id, type){
+      const p = products.find(x=>x.id===id);
+      if(!p) return;
+      const def = type === 'entrada' ? 1 : 1;
+      let q = prompt(`${type==='entrada' ? 'Quantidade de entrada' : 'Quantidade de saída'} (número):`, def);
+      if(q === null) return;
+      q = parseInt(q) || 0;
+      if(q <= 0) { showToast('Quantidade inválida'); return; }
+      if(type === 'saida' && p.qty < q){
+        if(!confirm('Quantidade em estoque é menor que a saída. Prosseguir reduzindo a zero?')) return;
+      }
+      p.qty = type === 'entrada' ? (Number(p.qty||0) + q) : Math.max(0, Number(p.qty||0) - q);
+      // registro de movimentação
+      movs.unshift({
+        id: uid(), date: new Date().toISOString(), productId: p.id, productName: p.name, type, qty: q, user: 'sistema', doc: ''
+      });
+      saveAll();
+      renderProducts();
+      showToast('Movimentação registrada');
+    }
+
+    // movement modal
+    function openMovModal(prefillId){
+      // fill select
+      mProduct.innerHTML = '';
+      products.forEach(p=>{
+        const opt = document.createElement('option'); opt.value = p.id; opt.textContent = `${p.name} — ${p.ref} (Qtd:${p.qty||0})`;
+        mProduct.appendChild(opt);
+      });
+      if(prefillId) mProduct.value = prefillId;
+      mQty.value = 1; mUser.value = ''; mDoc.value = '';
+      modalMov.classList.add('open'); modalMov.setAttribute('aria-hidden','false');
+    }
+    function closeMovModal(){ modalMov.classList.remove('open'); modalMov.setAttribute('aria-hidden','true'); }
+
+    mSave.addEventListener('click', ()=>{
+      const pid = mProduct.value; const type = mType.value; const q = parseInt(mQty.value||0); const user = mUser.value || '—'; const doc = mDoc.value || '';
+      if(!pid || q<=0){ showToast('Preencha produto e quantidade'); return; }
+      const p = products.find(x=>x.id===pid); if(!p) return;
+      if(type === 'saida' && p.qty < q){
+        if(!confirm('Quantidade em estoque é menor que a saída. Prosseguir?')) return;
+      }
+      p.qty = type === 'entrada' ? Number(p.qty||0)+q : Math.max(0, Number(p.qty||0)-q);
+      movs.unshift({ id: uid(), date: new Date().toISOString(), productId: p.id, productName: p.name, type, qty: q, user, doc });
+      saveAll(); renderProducts(); closeMovModal(); showToast('Movimentação registrada');
+    });
+    mCancel.addEventListener('click', closeMovModal);
+    modalMov.addEventListener('click', (e)=>{ if(e.target === modalMov) closeMovModal(); });
+
+    // Movimentações render
+    function renderMovs(){
+      movTableBody.innerHTML = '';
+      movs.slice(0,200).forEach(m=>{
+        const tr = document.createElement('tr');
+        const dt = new Date(m.date).toLocaleString();
+        tr.innerHTML = `<td data-label="Data">${dt}</td><td data-label="Produto">${escapeHtml(m.productName)}</td><td data-label="Tipo">${m.type}</td><td data-label="Qtd">${m.qty}</td><td data-label="Usuário">${escapeHtml(m.user||'')}</td><td data-label="Documento">${escapeHtml(m.doc||'')}</td>`;
+        movTableBody.appendChild(tr);
+      });
+    }
+
+    // search and filters
+    searchInput.addEventListener('input', ()=>renderProducts());
+    filterCategory.addEventListener('change', ()=>renderProducts());
+    filterSupplier.addEventListener('change', ()=>renderProducts());
+
+    // import sample, export, clear
+    document.getElementById('btnImportSample').addEventListener('click', ()=>{
+      if(!confirm('Importar exemplo de produtos?')) return;
+      products = [
+        { id: uid(), ref:'BRK-001', name:'Pastilha de Freio Dianteira', category:'Freios', spec:'Marca X', supplier:'AutoPeças LTDA', location:'Prat A1', cost:45.5, price:90, qty:12, min:4, img:'' },
+        { id: uid(), ref:'FIL-002', name:'Filtro de Óleo', category:'Motor', spec:'Filtro 1234', supplier:'Filtros SA', location:'Prat B2', cost:20, price:50, qty:6, min:3, img:'' },
+        { id: uid(), ref:'BAT-009', name:'Bateria 60Ah', category:'Elétrica', spec:'60Ah 12V', supplier:'Baterias Brasil', location:'Prat C1', cost:320, price:520, qty:3, min:2, img:'' }
+      ];
+      movs = [];
+      saveAll(); renderProducts(); showToast('Exemplo importado');
+    });
+
+    document.getElementById('btnExportJSON').addEventListener('click', ()=>{
+      const data = { products, movs, exportedAt: new Date().toISOString() };
+      const blob = new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'oficina_estoque_'+new Date().toISOString().slice(0,10)+'.json'; a.click();
+    });
+
+    document.getElementById('btnExportCSV').addEventListener('click', ()=>{
+      const header = ['ref','name','category','spec','supplier','location','cost','price','qty','min','img'];
+      const rows = [header.join(',')].concat(products.map(p=>header.map(h=>`"${String(p[h]||'').replace(/"/g,'""')}"`).join(',')));
+      const blob = new Blob([rows.join('\\n')],{type:'text/csv'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='oficina_estoque.csv'; a.click();
+    });
+
+    document.getElementById('btnExportPDF').addEventListener('click', ()=>{
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({unit:'pt', format:'a4'});
+      doc.setFontSize(14); doc.text('Relatório de Estoque - Oficina Automotiva', 40, 40);
+      let y = 70;
+      doc.setFontSize(10);
+      // summary
+      doc.text(`Total de produtos: ${products.length}`, 40, y); y += 16;
+      const totalValue = products.reduce((s,p)=> s + ((Number(p.cost)||0) * (Number(p.qty)||0)), 0);
+      doc.text(`Valor do estoque (custo): ${pfx(totalValue)}`, 40, y); y += 20;
+      doc.text('Produtos em ou abaixo do mínimo:', 40, y); y += 14;
+      products.forEach(p=>{
+        if(y > 720){ doc.addPage(); y = 40; }
+        const lowMark = (Number(p.qty||0) <= Number(p.min||0)) ? ' (ABAIXO)' : '';
+        doc.text(`${p.ref} - ${p.name} | Qtd: ${p.qty} | Min: ${p.min}${lowMark}`, 40, y);
+        y += 12;
+      });
+      doc.save('relatorio_estoque_'+new Date().toISOString().slice(0,10)+'.pdf');
+    });
+
+    document.getElementById('btnClear').addEventListener('click', ()=>{
+      if(!confirm('Limpar todo o banco local? Essa ação é irreversible.')) return;
+      products = []; movs = []; saveAll(); renderProducts(); showToast('Todos os dados apagados');
+    });
+
+    // helpers for floating labels
+    function updateFormHasValue(){
+      formGroups.forEach(g=>{
+        const input = g.querySelector('input,textarea,select');
+        if(!input) return;
+        if(input.value && String(input.value).trim() !== ''){
+          g.classList.add('has-value');
+        } else {
+          g.classList.remove('has-value');
+        }
+      });
+    }
+    function clearFormHasValue(){ formGroups.forEach(g=>g.classList.remove('has-value')); editingId = null; document.getElementById('productId').value = ''; }
+
+    // attach listeners to update has-value on input
+    formGroups.forEach(g=>{
+      const input = g.querySelector('input,textarea,select');
+      if(!input) return;
+      input.addEventListener('input', ()=>{ if(input.value && String(input.value).trim()!=='') g.classList.add('has-value'); else g.classList.remove('has-value') })
+    });
+
+    // initialize
+    loadAll(); updateFormHasValue(); renderProducts();
+
+    // load saved UI values on page load if form refill needed
+    document.getElementById('btnReset').addEventListener('click', ()=>{
+      productForm.reset(); clearFormHasValue(); showToast('Formulário limpo');
+    });
+
+    // Utility: keep movement list length reasonable
+    (function trimMovs(){
+      if(movs.length > 2000){ movs = movs.slice(0,1000); saveAll(); }
+    })();
+
+    // keyboard escape to close modals
+    document.addEventListener('keydown', (e)=>{ if(e.key === 'Escape'){ closeMovModal(); } });
+
+    // small helper to ensure UI updated if user pastes values programmatically
+    setInterval(updateFormHasValue, 800);
+  </script>
+</body>
+</html>
